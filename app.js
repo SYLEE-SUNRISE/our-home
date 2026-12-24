@@ -5,6 +5,10 @@ const com=v=>Math.round(v).toLocaleString('ko-KR');
 // 1억 9,636만
 const man=v=>{const a=Math.round(Math.abs(v)/1e4),e=Math.floor(a/1e4),r=a%1e4;return (v<0&&a?'−':'')+(e?e+'억'+(r?' '+com(r)+'만':''):com(r)+'만')};
 const ko=m=>{const[y,k]=m.split('-');return y+'년 '+(+k)+'월'}, sh=m=>m.slice(2).replace('-','.');
+// '11월 결산' = 11/24 ~ 12/23 에 쓴 돈, 12월 23일에 결산
+const closeDay=m=>{const[y,k]=mon(idx(m)+1).split('-').map(Number);return new Date(y,k-1,data.settings.payDay)};
+const span=m=>`${+m.slice(5)}/${data.settings.payDay+1} ~ ${closeDay(m).getMonth()+1}/${data.settings.payDay}`;
+const isDue=m=>new Date()>=closeDay(m);
 const store={get:k=>{try{return localStorage.getItem('home.'+k)}catch{return null}},set:(k,v)=>{try{v===null?localStorage.removeItem('home.'+k):localStorage.setItem('home.'+k,v)}catch{}}};
 let data=null,tab='home',demo=false,what=null,form=null,dirty=false,busy=false,synced=null;
 
@@ -54,7 +58,7 @@ function building(c){
 function home(c){
   const b=building(c),r=c.cur,s=data.settings,today=new Date(),d=Math.max(0,Math.ceil((new Date(...s.moveIn.split('-').map((x,i)=>x-i),1)-today)/864e5));
   const g=(k)=>c.prev?r[k]-c.prev[k]:0,dl=v=>v?`<span class="${v>0?'grn':'red'}">지난달보다 ${v>0?'+':''}${man(v)}</span>`:'';
-  const due=c.next&&today>=new Date(+c.next.ym.slice(0,4),+c.next.ym.slice(5)-1,s.payDay);
+  const due=c.next&&isDue(c.next.ym);
   const A=[['행복주택 보증금',r.deposit,'cash'],['파킹통장',r.parking,'loan'],['청약·적금',r.subs,'gold'],['투자',r.inv,'sun'],['분양권 (낸 돈)',r.own,'paid']],at=A.reduce((x,y)=>x+Math.max(0,y[1]),0);
   const np=c.nextPay;
   return`<section class="hero"><div class="top"><span>입주까지 ${com(d)}일</span><button id="rf">${synced?`${synced.getHours()}:${String(synced.getMinutes()).padStart(2,'0')} 기준 · `:''}새로고침</button></div>
@@ -65,7 +69,7 @@ function home(c){
    <div><i style="background:var(--loan)"></i><span>대출로 낼 돈</span><b>${man(c.loanPaid+c.moreLoan)}</b></div>
    <div><i style="background:var(--paid)"></i><span>이미 낸 돈</span><b>${man(r.own)}</b></div>
    <p class="sub" style="color:inherit">창문 한 칸이 1%예요</p></div></div></section>
-  ${c.next?`<section><button class="call" id="ns"><span><b>${+c.next.ym.slice(5)}월 결산${due?'할 차례예요':''}</b>${due?`${+c.next.ym.slice(5)}월 ${s.payDay}일까지 쓴 돈을 넣어 주세요`:`${+c.next.ym.slice(5)}월 ${s.payDay}일에 해요`}</span><span aria-hidden="true" style="font-size:22px">→</span></button></section>`:''}
+  ${c.next?`<section><button class="call" id="ns"><span><b>${due?`${+c.next.ym.slice(5)}월 결산할 차례예요`:`다음 결산은 ${closeDay(c.next.ym).getMonth()+1}월 ${s.payDay}일`}</b>${+c.next.ym.slice(5)}월 결산 · ${span(c.next.ym)}에 쓴 돈</span><span aria-hidden="true" style="font-size:22px">→</span></button></section>`:''}
   ${r.done?`<section><h2>${+r.ym.slice(5)}월 결산</h2><p class="num ${r.ok?'grn':'red'}">${man(r.rest)}원 남겼어요</p><p class="sub">목표 ${man(s.target)}원보다 ${man(Math.abs(r.rest-s.target))}원 ${r.ok?'더 모았어요':'모자라요'}</p></section>`:''}
   <section><h2>매달 얼마씩 모을까?</h2><p class="num"><span id="wv"></span>원씩 모으면</p><p id="wr" style="font-weight:600;min-height:48px"></p>
   <input type="range" id="wi" min="2000000" max="10000000" step="100000" aria-label="매달 모을 금액"><div class="sub" style="margin-bottom:14px;display:flex;justify-content:space-between"><span>200만</span><button class="ghost" id="w0">목표 ${man(s.target)}으로</button><span>1,000만</span></div>
@@ -74,7 +78,7 @@ function home(c){
   <section><h2>우리 자산 ${man(r.net)}원</h2><p style="font-size:14px;font-weight:600">${dl(g('net'))}</p><div class="stack">${A.filter(a=>a[1]>0).map(a=>`<i style="width:${a[1]/at*100}%;background:var(--${a[2]})"></i>`).join('')}</div>
   ${A.filter(a=>a[1]).map(a=>`<div class="row"><span><i class="dot" style="background:var(--${a[2]})"></i>${a[0]}</span><b>${man(a[1])}</b></div>`).join('')}${r.loan?`<div class="row"><span>대출</span><b class="red">−${man(r.loan)}</b></div>`:''}</section>`}
 function homeOn(c){
-  $('#rf').onclick=()=>demo?0:sync(true);if($('#ns'))$('#ns').onclick=()=>go('settle');
+  $('#rf').onclick=()=>demo?0:sync(true);if($('#ns'))$('#ns').onclick=()=>go('settle',c.next.ym);
   const wi=$('#wi');const up=()=>{const v=+wi.value,k=calc(data,{save:v});what=v;$('#wv').textContent=man(v);
     const f=k.rows.slice(Math.max(k.last,0)).find(r=>r.parking<0),e=$('#wr');
     e.className=f||k.finalGap<-1e4?'red':'grn';
@@ -98,9 +102,8 @@ const fld=(id,t,v,h='')=>`<label class="f" for="${id}">${t}${h?`<small>${h}</sma
 const val=id=>{const t=$('#'+id).value.replace(/[^\d-]/g,'');return t===''||t==='-'?null:Number(t)};
 const won=(root,cb)=>root.querySelectorAll('[data-won]').forEach(e=>e.addEventListener('input',()=>{const neg=e.value.trim().startsWith('-'),d=e.value.replace(/\D/g,''),after=e.value.slice(e.selectionStart).replace(/\D/g,'').length;e.value=(neg?'-':'')+(d?com(+d):'');let p=e.value.length,k=after;while(k>0&&p>0){p--;if(/\d/.test(e.value[p]))k--}e.setSelectionRange(p,p);cb&&cb()}));
 function settle(c){
-  form=form||(c.next?c.next.ym:c.cur.ym);const i=c.rows.findIndex(r=>r.ym===form),r=c.rows[i],m=data.months.find(x=>x.month===form)||{},pv=c.rows[i-1],s=data.settings,max=c.rows.indexOf(c.next||c.cur);
-  const pm=mon(idx(form)-1);
-  return`<section><div class="mpick"><button id="mp" aria-label="이전 달" ${i<1?'disabled':''}>‹</button><div style="text-align:center"><b>${ko(form)} 결산</b><div class="sub">${+pm.slice(5)}/${s.payDay+1} ~ ${+form.slice(5)}/${s.payDay}${r.done?' · 결산 완료'+(r.by?' ('+esc(r.by)+')':''):''}</div></div><button id="mn" aria-label="다음 달" ${i>=max?'disabled':''}>›</button></div>
+  form=form||(c.next&&(isDue(c.next.ym)||!c.cur.done)?c.next.ym:c.cur.ym);const i=c.rows.findIndex(r=>r.ym===form),r=c.rows[i],m=data.months.find(x=>x.month===form)||{},pv=c.rows[i-1],s=data.settings,max=c.rows.indexOf(c.next||c.cur);
+  return`<section><div class="mpick"><button id="mp" aria-label="이전 달" ${i<1?'disabled':''}>‹</button><div style="text-align:center"><b>${ko(form)} 결산</b><div class="sub">${span(form)}${r.done?' · 결산 완료'+(r.by?' ('+esc(r.by)+')':''):''}</div></div><button id="mn" aria-label="다음 달" ${i>=max?'disabled':''}>›</button></div>
   <form id="sf">${fld('income','들어온 돈',r.income)}${fld('fixed','고정지출',m.fixed)}${fld('variable','유동지출',m.variable)}
   <label class="f" for="memo">메모<div class="in"><input class="t" id="memo" maxlength="100" value="${esc(m.memo)}" placeholder="큰 지출이 있었다면"></div></label>
   <div class="res" id="rs"></div>
