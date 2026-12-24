@@ -154,7 +154,7 @@ function ask(t,b,ok,fn){dlg.innerHTML=`<h2>${esc(t)}</h2><p style="margin-bottom
 const SF=[['target','매달 모을 목표','이보다 적게 남기면 실패로 표시돼요'],['income','한 달 수입 (기본값)','결산할 때 미리 채워지는 금액'],['finalLoan','잔금대출 총액','중도금대출을 갚는 금액까지 포함'],['depositAfter','증액 후 행복주택 보증금',''],['loanAmt','보증금 증액 때 받을 대출','']];
 const mf=(id,t)=>`<label class="f" for="${id}">${t}<div class="in"><input class="t" id="${id}" type="month" required value="${esc(data.settings[id])}"></div></label>`;
 function sets(){const s=data.settings;return`<section><h2>기본 계획</h2><form id="tf">${SF.map(([k,t,h])=>fld(k,t,s[k],h)).join('')}<div class="two">${mf('moveIn','입주하는 달')}${mf('depositMonth','보증금 증액하는 달')}</div><button class="big" id="ts">저장</button></form></section>
-  <section><h2>이 휴대폰</h2><p>${demo?'예시로 보는 중이에요':esc(store.get('name'))+' 이름으로 결산해요'}</p><button class="ghost" id="lo" style="margin-top:12px">${demo?'예시 끝내기':'로그아웃'}</button></section>`}
+  <section><h2>이 휴대폰</h2><p>${demo?'예시로 보는 중이에요':esc(store.get('name'))+' 이름으로 결산해요'}</p><button class="ghost" id="lo" style="margin-top:12px">${demo?'예시 끝내기':'로그아웃'}</button></section>${demo||!window.SHEET?'':`<p style="text-align:center;padding:4px 20px 20px"><a class="sub" href="${esc(window.SHEET)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px">구글 시트 원본 보기</a></p>`}`}
 function setOn(){won($('#tf'));$('#tf').addEventListener('input',()=>{dirty=true});
   $('#tf').onsubmit=async e=>{e.preventDefault();const o={};SF.forEach(([k])=>o[k]=n(val(k)));for(const k of['moveIn','depositMonth']){o[k]=$('#'+k).value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(o[k]))return toast('달은 2029-12처럼 넣어 주세요')}o.loanMonth=o.depositMonth;
     const last=calc(data).cur.ym;if(o.moveIn<=last)return toast('입주하는 달은 마지막 결산보다 뒤여야 해요');
